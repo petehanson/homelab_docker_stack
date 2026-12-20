@@ -1,0 +1,32 @@
+# Radiance server config, mounted into the radiance container at
+# /etc/radiance/radiance.yaml. Keys: docs/GUIDE.md in
+# https://codeberg.org/StillDeadcode/radiance
+#
+# Validate without serving:
+#   docker compose run --rm radiance --config /etc/radiance/radiance.yaml --check
+server:
+  # Default is 127.0.0.1, which Caddy and other containers on the proxy network
+  # couldn't reach.
+  host: 0.0.0.0
+  port: 8000
+  # No api-key, matching the llama.cpp containers: reachable only on the proxy
+  # network. With no key, Radiance still keeps its dashboard status and admin
+  # routes loopback-only.
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  # The first load reads ~17 GiB from disk; the 300s default can be too short on spinning storage.
+  load-timeout: 600s
+models:
+  # Radiance can't serve the unsloth GGUF llama-coder uses. It only reads .rad
+  # containers, and there's no rad-convert recipe for a dense Qwen3.8-27B GGUF.
+  # This is upstream's prebuilt IQ4R-L-V4 (~4.8 bpw, 17.4 GiB, vision + DFlash2
+  # drafter), with the settings upstream's tp1 fleet runs on one R9700:
+  #   huggingface-cli download StillDeadcode/qwen3.8-27b-iqr-v4 \
+  #     qwen3.8-27b-iq4r-l-v4.rad --local-dir /storage2/radiance
+  qwen3.8-27b:
+    model: /models/qwen3.8-27b-iq4r-l-v4.rad
+    tp: 1
+    max-num-seqs: 8
+    max-model-len: 200000
+    kv-cache-dtype: i8

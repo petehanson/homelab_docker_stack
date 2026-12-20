@@ -66,6 +66,11 @@
         reverse_proxy llama-mini:8080
     }
 
+    @radiance host radiance.{$HOSTNAME}.duckdns.org
+    handle @radiance {
+        reverse_proxy radiance:8000
+    }
+
     @searxng host search.{$HOSTNAME}.duckdns.org
     handle @searxng {
         reverse_proxy searxng:8080

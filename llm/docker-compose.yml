@@ -131,6 +131,49 @@ services:
       - proxy
 
 
+  # Radiance (AMD HIP inference server) serving Qwen3.8-27B — see radiance.yaml.
+  # It shares the R9700 with llama-coder and both want most of its 32 GB, so
+  # stop llama-coder before starting this:
+  #   docker compose stop llama-coder
+  #   docker compose --profile radiance up -d radiance
+  # Reached at http://radiance:8000 on the proxy network (OpenAI, Anthropic and
+  # llama-server compatible endpoints).
+  radiance:
+    image: stilldeadcode/radiance:latest
+    container_name: radiance
+    restart: unless-stopped
+    profiles:
+        - radiance
+    init: true
+    # HIP needs /dev/kfd as well as /dev/dri, unlike the Vulkan llama.cpp images.
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - "989"   # render — from: getent group render
+      - "986"   # video  — from: getent group video
+    # Upstream: Docker's default seccomp profile blocks io_uring and the NUMA
+    # calls ROCm makes, so the server won't start under it; ROCm also pins host
+    # memory, which needs an unlimited memlock.
+    security_opt:
+      - seccomp=unconfined
+    ulimits:
+      memlock: -1
+    volumes:
+      - /storage2/radiance:/models:ro
+      - ./radiance.yaml:/etc/radiance/radiance.yaml:ro
+    command: --config /etc/radiance/radiance.yaml
+    # Lets the server finish the step in flight and release the card on SIGTERM.
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15m
+    networks:
+      - proxy
+
   llama-mini:
     image: ghcr.io/ggml-org/llama.cpp:server-vulkan
     container_name: llama-mini

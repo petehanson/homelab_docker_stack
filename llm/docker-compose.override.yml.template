@@ -30,3 +30,8 @@ services:
     volumes:
       # Override to point at your actual model storage path
       - /storage2/llama.cpp:/models
+
+  radiance:
+    volumes:
+      # Directory holding the .rad containers radiance.yaml names
+      - /storage2/radiance:/models:ro

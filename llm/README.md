@@ -139,3 +139,35 @@ host — they can differ per machine:
 ```bash
 getent group render video
 ```
+
+## Radiance (HIP) — Qwen3.8-27B
+
+[Radiance](https://codeberg.org/StillDeadcode/radiance) is an AMD-only HIP
+inference server, set up here as an alternative to `llama-coder` for the same
+Qwen3.8-27B model. Its config lives in `llm/radiance.yaml`.
+
+Radiance only serves `.rad` containers, so it can't load `llama-coder`'s
+unsloth GGUF. `rad-convert` does accept GGUF input, but there's no recipe for a
+dense Qwen3.8-27B GGUF and the `qwen35` architecture doesn't list GGUF weights.
+So this uses upstream's prebuilt IQ4R-L-V4 (17.4 GiB, roughly Q4_K_XL-sized):
+
+```bash
+huggingface-cli download StillDeadcode/qwen3.8-27b-iqr-v4 \
+  qwen3.8-27b-iq4r-l-v4.rad --local-dir /storage2/radiance
+```
+
+Don't point `model:` at the HF repo id: that repo holds every quant level,
+~300 GiB in total.
+
+It needs most of the R9700's 32 GB, as `llama-coder` does, so run one at a time:
+
+```bash
+cd llm
+docker compose stop llama-coder
+docker compose -f docker-compose.yml -f docker-compose.override.yml --profile radiance up -d radiance
+docker compose logs -f radiance
+```
+
+It's reached at `http://radiance:8000` on the `proxy` network, or
+`https://radiance.<hostname>.duckdns.org` through Caddy (`/v1/chat/completions`,
+`/v1/messages`, model id `qwen3.8-27b`).
